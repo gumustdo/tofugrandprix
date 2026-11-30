@@ -30,10 +30,18 @@ const SCHEME_NAMES: Array[String] = [
 @export var stick_deadzone: float = 0.15
 
 @export_group("Motor")
-@export var acceleration: float = 12.0
-@export var max_speed: float = 12.0
+## Defaults match a race-geared 1/8 competition buggy (~70 km/h, ~1 g
+## launch and braking), scaled to this game world: the world is ~4x real
+## size with real gravity, so speeds are x2 (sqrt 4) and accelerations
+## are the same as real. That keeps jumps and handling true to scale.
+## Full-throttle push, in m/s^2 (11 = 1.1 g).
+@export var acceleration: float = 11.0
+## Motor's no-load speed (m/s). With drag the car tops out a little
+## lower: 41 gives ~39.5 m/s, i.e. ~70 km/h for a real 1/8 buggy.
+@export var max_speed: float = 41.0
 @export var reverse_speed: float = 5.0
-@export var braking_strength: float = 8.0
+## Braking, in m/s^2 (10 = ~1 g).
+@export var braking_strength: float = 10.0
 
 @export_group("Reverse")
 @export var reverse_acceleration: float = 6.0
@@ -42,13 +50,15 @@ const SCHEME_NAMES: Array[String] = [
 @export_group("Steering Servo")
 ## Maximum steering throw each side (degrees), like servo end points.
 @export var steering_angle_deg: float = 28.0
-## Servo speed from its spec sheet: seconds per 60 degrees (no load).
-## Lower = faster. Typical 1/8 servos: 0.06 - 0.12.
-@export var servo_speed: float = 0.10
-## Servo strength from its spec sheet (kg cm). The front tyres push the
-## wheels back toward straight; a weak servo slows down under that load
-## and can't hold full lock when grip is high.
-@export var servo_torque_kgcm: float = 20.0
+## Servo speed: seconds per 60 degrees (no load). Lower = faster.
+## Default = a 1/8 competition servo (~0.10 s/60 deg at 7.4 V) scaled to
+## this world: time runs x2 here (see Motor), so 0.10 becomes 0.20.
+@export var servo_speed: float = 0.20
+## Servo strength (kg cm). The front tyres push the wheels back toward
+## straight; a weak servo slows down under that load and can't hold full
+## lock when grip is high. Default = a ~39 kg cm competition servo, x4
+## because the steering levers in this world are 4x longer.
+@export var servo_torque_kgcm: float = 156.0
 ## Softens the centre of the stick: 0 = linear, 1 = very soft.
 @export_range(0.0, 1.0) var steering_expo: float = 0.2
 ## Steering trim (degrees, positive = left), like a transmitter trim.

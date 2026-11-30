@@ -137,14 +137,11 @@ buffer_length = 0.1
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 0, 0, 0)
 mass = 3.0
 physics_material_override = SubResource("PhysicsMaterial_1kkwf")
-linear_damp = 0.1
+linear_damp = 0.02
 angular_damp = 1.0
 script = ExtResource("1_x8dkp")
-acceleration = 10.0
-max_speed = 13.0
-steering_angle_deg = 40.0
-high_speed_steering_angle_deg = 30.0
-high_speed_reference = 20.0
+body_color = Color(0.79607844, 0, 0.49411765, 1)
+steering_expo = 0.223
 
 [node name="Chassis" type="MeshInstance3D" parent="." unique_id=862020518]
 transform = Transform3D(0.7, 0, 0, 0, 0.3, 0, 0, 0, 2, 5.551115e-17, 0, -0.0017089844)

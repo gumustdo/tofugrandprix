@@ -30,9 +30,9 @@ extends StaticBody3D
 
 @export_group("Drag")
 ## Extra rolling drag per tyre on loose gravel (N per m/s).
-@export var loose_drag: float = 0.1
+@export var loose_drag: float = 0.03
 ## Extra drag per tyre when fully dug in (N per m/s), on top of loose_drag.
-@export var dug_drag: float = 0.25
+@export var dug_drag: float = 0.15
 
 @export_group("Particles")
 @export var throws_particles: bool = true

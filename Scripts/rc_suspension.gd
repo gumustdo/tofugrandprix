@@ -23,8 +23,9 @@ enum DiffType { OPEN, VISCOUS, LOCKED }
 @export var friction_coefficient: float = 1.4
 ## How hard the tire pulls wheel speed and ground speed together (0..1).
 @export_range(0.05, 1.0) var tire_stiffness: float = 0.8
-## Drag on each tire while rolling (N per m/s).
-@export var rolling_resistance: float = 0.15
+## Drag on each tire while rolling (N per m/s). Kept low so the car can
+## reach 1/8-buggy speeds; loose surfaces add their own drag.
+@export var rolling_resistance: float = 0.03
 
 @export_group("Weight Transfer")
 ## Centre of mass height relative to the chassis centre (metres).
@@ -73,9 +74,11 @@ enum DiffType { OPEN, VISCOUS, LOCKED }
 ## least grip). VISCOUS: like silicone oil in a real RC diff, resists
 ## speed differences; higher viscosity = closer to locked. LOCKED: spool.
 @export var front_diff: DiffType = DiffType.VISCOUS
-@export var front_viscosity: float = 6.0
+@export var front_viscosity: float = 3.0
 @export var center_diff: DiffType = DiffType.VISCOUS
-@export var center_viscosity: float = 10.0
+## Softer centre lets the front wheels turn faster than the rears in a
+## corner (they run a wider arc); too stiff and the fronts scrub = understeer.
+@export var center_viscosity: float = 5.0
 @export var rear_diff: DiffType = DiffType.VISCOUS
 @export var rear_viscosity: float = 3.0
 
@@ -96,6 +99,10 @@ enum DiffType { OPEN, VISCOUS, LOCKED }
 ## Below 1 a tyre that breaks loose stays loose until you lift or
 ## countersteer, which is what makes slides holdable. 1 = no slides.
 @export_range(0.4, 1.0) var sliding_friction_ratio: float = 0.78
+## Same for the steering (front) tyres. Kept higher so front tyres
+## scrubbing at big steering angles still grip, instead of the car
+## ploughing straight on (understeer).
+@export_range(0.4, 1.0) var front_sliding_friction_ratio: float = 0.9
 ## Under throttle while steering, the centre diff sends up to this share
 ## of torque to the rear (like an active centre diff), so throttle can
 ## swing the tail out. Set equal to rear_torque_bias to turn it off.
@@ -430,18 +437,21 @@ func _apply_tire_forces(
 
 	# Friction circle: the tyre's total force is limited by its load
 	# and by the surface (loose gravel slips, packed base bites).
+	var slide_ratio: float = (
+		front_sliding_friction_ratio if wheel.is_steering else sliding_friction_ratio
+	)
 	# Sliding tyres have less grip than gripping ones (static vs kinetic
 	# friction): once loose they stay loose until the demand drops.
 	var static_grip: float = wheel.load_force * friction_coefficient * grip
 	var tire_force := Vector2(longitudinal, lateral)
 	var demand: float = tire_force.length()
 	if wheel.is_sliding:
-		wheel.is_sliding = demand > static_grip * sliding_friction_ratio
+		wheel.is_sliding = demand > static_grip * slide_ratio
 	else:
 		wheel.is_sliding = demand > static_grip
 	var max_grip: float = static_grip
 	if wheel.is_sliding:
-		max_grip *= sliding_friction_ratio
+		max_grip *= slide_ratio
 	if demand > max_grip:
 		tire_force = tire_force.normalized() * max_grip
 

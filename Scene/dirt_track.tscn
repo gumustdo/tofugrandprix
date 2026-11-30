@@ -309,8 +309,6 @@ mesh = SubResource("BoxMesh_ground")
 
 [node name="RCBuggy" parent="." unique_id=1999999994 instance=ExtResource("1_buggy")]
 transform = Transform3D(-0.0537, 0, -0.9986, 0, 1, 0, 0.9986, 0, -0.0537, -27.9902, 0.6, 66.4236)
-acceleration = 8.0
-max_speed = 30.0
 
 [node name="DriverStand" type="MeshInstance3D" parent="." unique_id=1999999993]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 82)
