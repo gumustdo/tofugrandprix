@@ -1,2 +1,11 @@
-res://Scene/rc_buggy.tscn
 res://Scripts/rc_chassis_controller.gd
+res://Scripts/rc_suspension.gd
+res://Scripts/rc_wheel.gd
+res://Scene/test_track.tscn
+res://Scene/rc_buggy.tscn
+res://Scripts/rc_motor_sound.gd
+res://Scene/dirt_track.tscn
+res://Scripts/lap_timer.gd
+res://Scripts/race_manager.gd
+res://Scripts/marshal.gd
+res://Scripts/rc_camera.gd
