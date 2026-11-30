@@ -24,6 +24,9 @@ signal car_marshalled
 ## Half the track width (centre line to barrier), metres.
 @export var track_half_width: float = 5.0
 
+## Show the on-screen buttons and messages (player 1 only in split screen).
+@export var show_ui: bool = true
+
 @export_group("Keys")
 @export var reset_car_key: Key = KEY_R
 @export var restart_race_key: Key = KEY_BACKSPACE
@@ -87,23 +90,26 @@ func _ready() -> void:
 	_start = _car.global_transform
 	_wheels = _car.get_node_or_null("Wheels") as RCSuspension
 	_marshals = get_node_or_null(marshals_path) as MarshalManager
-	_build_ui()
+	if show_ui:
+		_build_ui()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
 		return
-	if key.physical_keycode == reset_car_key:
-		reset_car()
-		get_viewport().set_input_as_handled()
-	elif key.physical_keycode == restart_race_key:
+	# Each car's own reset button is read by its controller (R for the
+	# WASD keyboard layout); restarting is for everyone, so every race
+	# manager restarts its own car and the input is not consumed.
+	if key.physical_keycode == restart_race_key:
 		restart_race()
-		get_viewport().set_input_as_handled()
 
 
 func _physics_process(delta: float) -> void:
 	if _car == null:
+		return
+	if _car.has_method("consume_reset_request") and _car.consume_reset_request():
+		reset_car()
 		return
 	_time += delta
 
@@ -165,7 +171,7 @@ func _process(delta: float) -> void:
 func _auto_recover(message: String) -> void:
 	_flipped_timer = 0.0
 	_off_track_timer = 0.0
-	if _marshals != null and _marshals.request_rescue():
+	if _marshals != null and _marshals.request_rescue(_car, self):
 		_rescue_in_progress = true
 		_show_toast(message)
 	else:
@@ -278,8 +284,17 @@ func place_car(target: Transform3D) -> void:
 
 func _cancel_rescue() -> void:
 	if _rescue_in_progress and _marshals != null:
-		_marshals.cancel_rescue()
+		_marshals.cancel_rescue(_car)
 	_rescue_in_progress = false
+
+
+func get_start_transform() -> Transform3D:
+	return _start
+
+
+## Where restart_race puts the car (its slot on the start grid).
+func set_start_transform(target: Transform3D) -> void:
+	_start = target
 
 
 ## Back to the start grid.

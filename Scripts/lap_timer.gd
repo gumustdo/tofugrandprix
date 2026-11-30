@@ -62,6 +62,7 @@ var _ghost: Node3D
 var _ghost_index: int = 0
 var _delta_index: int = 0
 
+var _hud_layer: CanvasLayer
 var _label: Label
 var _flash: Label
 var _flash_timer: float = 0.0
@@ -348,6 +349,7 @@ func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	layer.name = "LapHUD"
 	add_child(layer)
+	_hud_layer = layer
 
 	_label = Label.new()
 	_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -369,6 +371,14 @@ func _build_hud() -> void:
 	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_flash.modulate.a = 0.0
 	layer.add_child(_flash)
+
+
+## Shows this timer's text inside another viewport (a split-screen view),
+## or back on the main screen when `parent` is null.
+func move_hud_to(parent: Node) -> void:
+	if _hud_layer == null:
+		return
+	_hud_layer.reparent(parent if parent != null else self, false)
 
 
 func _update_hud(delta: float) -> void:

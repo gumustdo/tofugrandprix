@@ -1,8 +1,33 @@
+class_name RCCarController
 extends RigidBody3D
 ## Reads the player's input and tells the drivetrain what to do.
+## Each car reads its own control scheme (keyboard layout or gamepad),
+## so up to four players can drive at once.
 ## The wheels (rc_suspension.gd on the Wheels node) turn this into motor
 ## torque through the differentials, brakes and steering, and the tyres
 ## push the car only while they touch the ground.
+
+enum ControlScheme {
+	KEYBOARD_WASD, KEYBOARD_ARROWS, KEYBOARD_IJKL,
+	GAMEPAD_1, GAMEPAD_2, GAMEPAD_3, GAMEPAD_4,
+}
+const SCHEME_NAMES: Array[String] = [
+	"Keyboard WASD (reset R)", "Keyboard Arrows (reset Enter)",
+	"Keyboard IJKL (reset U)", "Gamepad 1", "Gamepad 2", "Gamepad 3", "Gamepad 4",
+]
+
+@export_group("Player")
+## Which keys / gamepad drive this car. Gamepads: right trigger or A =
+## throttle, left trigger or B = brake/reverse, left stick or d-pad =
+## steer, Y = reset car.
+@export var control_scheme: ControlScheme = ControlScheme.KEYBOARD_WASD
+## Body colour. Fully transparent = keep the colour from the scene.
+@export var body_color: Color = Color(0, 0, 0, 0):
+	set(value):
+		body_color = value
+		_apply_body_color()
+## Gamepad stick deadzone.
+@export var stick_deadzone: float = 0.15
 
 @export_group("Motor")
 @export var acceleration: float = 12.0
@@ -35,6 +60,8 @@ extends RigidBody3D
 @onready var wheels: RCSuspension = $Wheels
 
 var _servo_angle: float = 0.0 # radians, positive = left
+var _reset_held: bool = false
+var _reset_requested: bool = false
 
 # Driver inputs this frame, read by the telemetry HUD.
 var throttle_input: float = 0.0
@@ -46,13 +73,16 @@ var servo_motion: float = 0.0 # 0..1, fraction of the servo's no-load speed
 var servo_load: float = 0.0 # 0 = free, 1 = stalled by the tyres
 
 
+func _ready() -> void:
+	add_to_group("rc_cars")
+	_apply_body_color()
+
+
 func _physics_process(delta: float) -> void:
-	var throttle: float = Input.get_action_strength("accelerate")
-	var brake: float = Input.get_action_strength("brake")
-	var steering: float = (
-		Input.get_action_strength("steer_left")
-		- Input.get_action_strength("steer_right")
-	)
+	var controls: Vector3 = _read_controls()
+	var throttle: float = controls.x
+	var brake: float = controls.y
+	var steering: float = controls.z
 
 	var forward_speed: float = linear_velocity.dot(-global_basis.z)
 	throttle_input = throttle
@@ -84,6 +114,86 @@ func _physics_process(delta: float) -> void:
 	wheels.steer_angle = _update_servo(steering, forward_speed, delta)
 	wheels.air_pitch_input = throttle - brake
 
+
+
+## Throttle (x), brake (y) and steering (z, + = left) for this car's
+## control scheme. Also notices the reset button.
+func _read_controls() -> Vector3:
+	var throttle: float = 0.0
+	var brake: float = 0.0
+	var steer: float = 0.0
+	var reset: bool = false
+	match control_scheme:
+		ControlScheme.KEYBOARD_WASD:
+			# Uses the project's input actions, so they can be remapped.
+			throttle = Input.get_action_strength("accelerate")
+			brake = Input.get_action_strength("brake")
+			steer = Input.get_action_strength("steer_left") - Input.get_action_strength("steer_right")
+			reset = Input.is_physical_key_pressed(KEY_R)
+		ControlScheme.KEYBOARD_ARROWS:
+			throttle = 1.0 if Input.is_physical_key_pressed(KEY_UP) else 0.0
+			brake = 1.0 if Input.is_physical_key_pressed(KEY_DOWN) else 0.0
+			steer = _key_axis(KEY_LEFT, KEY_RIGHT)
+			reset = Input.is_physical_key_pressed(KEY_ENTER) or Input.is_physical_key_pressed(KEY_KP_ENTER)
+		ControlScheme.KEYBOARD_IJKL:
+			throttle = 1.0 if Input.is_physical_key_pressed(KEY_I) else 0.0
+			brake = 1.0 if Input.is_physical_key_pressed(KEY_K) else 0.0
+			steer = _key_axis(KEY_J, KEY_L)
+			reset = Input.is_physical_key_pressed(KEY_U)
+		_:
+			var device: int = control_scheme - ControlScheme.GAMEPAD_1
+			throttle = maxf(
+				Input.get_joy_axis(device, JOY_AXIS_TRIGGER_RIGHT),
+				1.0 if Input.is_joy_button_pressed(device, JOY_BUTTON_A) else 0.0
+			)
+			brake = maxf(
+				Input.get_joy_axis(device, JOY_AXIS_TRIGGER_LEFT),
+				1.0 if Input.is_joy_button_pressed(device, JOY_BUTTON_B) else 0.0
+			)
+			var stick: float = Input.get_joy_axis(device, JOY_AXIS_LEFT_X)
+			if absf(stick) < stick_deadzone:
+				stick = 0.0
+			else:
+				stick = signf(stick) * (absf(stick) - stick_deadzone) / (1.0 - stick_deadzone)
+			if Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_LEFT):
+				stick = -1.0
+			elif Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_RIGHT):
+				stick = 1.0
+			steer = -stick
+			reset = Input.is_joy_button_pressed(device, JOY_BUTTON_Y)
+
+	if reset and not _reset_held:
+		_reset_requested = true
+	_reset_held = reset
+	return Vector3(clampf(throttle, 0.0, 1.0), clampf(brake, 0.0, 1.0), clampf(steer, -1.0, 1.0))
+
+
+func _key_axis(left: Key, right: Key) -> float:
+	var value: float = 0.0
+	if Input.is_physical_key_pressed(left):
+		value += 1.0
+	if Input.is_physical_key_pressed(right):
+		value -= 1.0
+	return value
+
+
+## True once each time this car's reset button is pressed.
+func consume_reset_request() -> bool:
+	var requested: bool = _reset_requested
+	_reset_requested = false
+	return requested
+
+
+func _apply_body_color() -> void:
+	if body_color.a <= 0.0 or not is_inside_tree():
+		return
+	var chassis := get_node_or_null("Chassis") as MeshInstance3D
+	if chassis == null:
+		return
+	var mat := chassis.material_override as StandardMaterial3D
+	mat = mat.duplicate() if mat != null else StandardMaterial3D.new()
+	mat.albedo_color = body_color
+	chassis.material_override = mat
 
 
 ## Clears motion state after the car is teleported (race manager reset).

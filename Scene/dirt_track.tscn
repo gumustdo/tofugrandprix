@@ -14,6 +14,7 @@
 [ext_resource type="Script" path="res://Scripts/marshal_manager.gd" id="17_marshals"]
 [ext_resource type="Script" path="res://Scripts/soft_barrier.gd" id="18_soft"]
 [ext_resource type="Script" path="res://Scripts/pause_menu.gd" id="19_pause"]
+[ext_resource type="Script" path="res://Scripts/player_manager.gd" id="20_players"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_horizon_color = Color(0.66224277, 0.6717428, 0.6867428, 1)
@@ -614,6 +615,10 @@ script = ExtResource("18_soft")
 track_path = NodePath("../TrackPath")
 car_path = NodePath("../RCBuggy")
 side = 1
+
+[node name="PlayerManager" type="Node" parent="." unique_id=2100000110]
+script = ExtResource("20_players")
+car_scene = ExtResource("1_buggy")
 
 [node name="PauseMenu" type="CanvasLayer" parent="." unique_id=2100000090]
 script = ExtResource("19_pause")

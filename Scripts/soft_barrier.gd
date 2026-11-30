@@ -7,9 +7,9 @@ extends Node3D
 ## The tube is a chain of points along the track (one per `node_spacing`
 ## metres). Each point is held loosely in place by the ground and joined
 ## to its neighbours, so a hit bends the tube smoothly. The car bounces
-## off with a velocity-level contact, which absorbs the impact
-## (no energy gain), and once the tube is pushed `max_dent` out it acts
-## as a solid wall, so the car can't get through. Only the part near the
+## off with a velocity-level contact that soaks up the impact (it stops
+## the car rather than bouncing it), and once the tube is pushed
+## `max_dent` out it acts as a solid wall, so the car can't get through. Only the part near the
 ## car is simulated. Builds its own mesh; visible in the editor too.
 
 @export var track_path: NodePath:
@@ -52,17 +52,23 @@ extends Node3D
 
 @export_group("Softness")
 ## Mass of one point of tube (kg). Heavier = the car moves it less.
-@export var node_mass: float = 1.5
+@export var node_mass: float = 4.0
 ## How strongly the ground holds each point in place (N/m).
-@export var anchor_stiffness: float = 80.0
+@export var anchor_stiffness: float = 300.0
 ## How strongly neighbours keep the tube smooth (N/m).
-@export var bend_stiffness: float = 600.0
+@export var bend_stiffness: float = 900.0
 ## How quickly a dent stops wobbling (per second).
-@export var damping: float = 10.0
+@export var damping: float = 16.0
 ## Furthest the tube can be pushed out (m). Beyond this it's solid.
-@export var max_dent: float = 1.0
+@export var max_dent: float = 0.4
 ## Bounciness of hits: 0 = dead, 1 = perfectly elastic.
-@export_range(0.0, 1.0) var bounce: float = 0.15
+@export_range(0.0, 1.0) var bounce: float = 0.0
+## Fastest the tube may push an overlapping car back out (m/s). Low
+## values stop hard launches when the car sinks deep into the tube.
+@export var max_push_speed: float = 1.0
+## Largest upward share of a push (0 = only sideways, 1 = any direction).
+## Keeps hits low on the chassis from lifting or launching the car.
+@export_range(0.0, 1.0) var max_upward_push: float = 0.3
 ## Friction between the car and the tube while scraping along it.
 @export var friction: float = 0.3
 ## Only points within this distance of the car are simulated (m).
@@ -79,6 +85,7 @@ var _mesh_instance: MultiMeshInstance3D
 
 var _car: RigidBody3D
 var _wheels: RCSuspension
+var _car_locals := PackedVector3Array()
 
 
 func _ready() -> void:
@@ -172,17 +179,34 @@ func _update_segment(i: int) -> void:
 # --- Simulation -----------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
-	if Engine.is_editor_hint() or _car == null or _count == 0:
+	if Engine.is_editor_hint() or _count == 0:
 		return
 
-	var car_local: Vector3 = to_local(_car.global_position)
-	var reach: float = active_radius
-	# Wake the points near the car.
-	for i in _count:
-		if _awake[i] == 0 and _flat_distance(_pos[i], car_local) < reach:
-			_awake[i] = 1
+	# Every car on the track (split screen), or the one set in car_path.
+	var cars: Array[RigidBody3D] = []
+	for node in get_tree().get_nodes_in_group("rc_cars"):
+		if node is RigidBody3D:
+			cars.append(node)
+	if cars.is_empty() and _car != null:
+		cars.append(_car)
+	if cars.is_empty():
+		return
 
-	_collide_with_car(delta)
+	# Wake the points near any car.
+	_car_locals.clear()
+	for car in cars:
+		_car_locals.append(to_local(car.global_position))
+	for i in _count:
+		if _awake[i] == 0:
+			for car_local in _car_locals:
+				if _flat_distance(_pos[i], car_local) < active_radius:
+					_awake[i] = 1
+					break
+
+	for car in cars:
+		_car = car
+		_wheels = car.get_node_or_null("Wheels") as RCSuspension
+		_collide_with_car(delta)
 	_integrate(delta)
 
 
@@ -226,6 +250,10 @@ func _collide_with_car(delta: float) -> void:
 	var points: PackedVector3Array = _car_points()
 	var to_world: Transform3D = global_transform
 	var to_node: Basis = global_transform.basis.inverse()
+	var inv_inertia: Basis = Basis()
+	var state := PhysicsServer3D.body_get_direct_state(_car.get_rid())
+	if state != null:
+		inv_inertia = state.inverse_inertia_tensor
 
 	# Collect contacts, deepest first.
 	var contacts: Array = []
@@ -268,21 +296,37 @@ func _collide_with_car(delta: float) -> void:
 		var u: float = c[3]
 		var p: Vector3 = c[4]
 		var n: Vector3 = c[5]
+		# Mostly sideways pushes: don't lift or launch the car.
+		if n.y > max_upward_push:
+			var flat := Vector3(n.x, 0.0, n.z)
+			if flat.length_squared() > 0.0001:
+				n = (flat.normalized() * sqrt(1.0 - max_upward_push * max_upward_push)
+					+ Vector3.UP * max_upward_push)
 		var r: Vector3 = p - car_pos
 		var tube_vel: Vector3 = to_world.basis * (_vel[i] * (1.0 - u) + _vel[j] * u)
-		var rel: Vector3 = lin_vel + ang_vel.cross(r) - tube_vel
-		var vn: float = rel.dot(n)
+		# A tube springing back stops the car but never flings it.
+		var tube_vn: float = minf(tube_vel.dot(n), 0.0)
+		var car_vel: Vector3 = lin_vel + ang_vel.cross(r)
+		var vn: float = car_vel.dot(n) - tube_vn
+
+		# Aim for a gentle separation speed (never more than max_push_speed),
+		# instead of adding a push every frame the car overlaps.
+		var target: float = -bounce * minf(vn, 0.0) + minf(
+			0.2 * maxf(depth - 0.02, 0.0) / delta, max_push_speed
+		)
+		if vn >= target:
+			continue
 
 		var inv_i: float = _inverse_mass(i)
 		var inv_j: float = _inverse_mass(j)
 		var inv_tube: float = (1.0 - u) * (1.0 - u) * inv_i + u * u * inv_j
-		var push: float = -(1.0 + bounce) * minf(vn, 0.0) + 0.2 * maxf(depth - 0.02, 0.0) / delta
-		if push <= 0.0:
-			continue
-		var impulse: float = push / (inv_car + inv_tube)
+		# Include the car's rotation, so off-centre hits don't over-spin it.
+		var rn: Vector3 = r.cross(n)
+		var inv_rot: float = n.dot((inv_inertia * rn).cross(r))
+		var impulse: float = (target - vn) / (inv_car + inv_rot + inv_tube)
 
 		# Scraping friction along the tube.
-		var tangent_vel: Vector3 = rel - n * vn
+		var tangent_vel: Vector3 = (car_vel - tube_vel) - n * (car_vel - tube_vel).dot(n)
 		var tangent_impulse := Vector3.ZERO
 		if tangent_vel.length() > 0.01:
 			var stop: float = tangent_vel.length() / (inv_car + inv_tube)
@@ -291,6 +335,7 @@ func _collide_with_car(delta: float) -> void:
 		var total: Vector3 = n * impulse + tangent_impulse
 		_car.apply_impulse(total, r)
 		lin_vel += total * inv_car
+		ang_vel += inv_inertia * r.cross(total)
 
 		# Equal and opposite on the tube (it only slides along the ground).
 		var on_tube: Vector3 = to_node * -total
@@ -341,7 +386,6 @@ func _integrate(delta: float) -> void:
 			_vel[i] = v
 
 	# Redraw moved segments, wake neighbours, and let settled points sleep.
-	var car_local: Vector3 = to_local(_car.global_position)
 	for i in _count:
 		if _awake[i] == 0:
 			continue
@@ -352,7 +396,12 @@ func _integrate(delta: float) -> void:
 		_update_segment(i)
 		_update_segment((i - 1 + _count) % _count)
 		var settled: bool = offset < 0.002 and _vel[i].length() < 0.01
-		if settled and _flat_distance(_pos[i], car_local) > active_radius:
+		var car_near: bool = false
+		for car_local in _car_locals:
+			if _flat_distance(_pos[i], car_local) <= active_radius:
+				car_near = true
+				break
+		if settled and not car_near:
 			_pos[i] = _rest[i]
 			_vel[i] = Vector3.ZERO
 			_awake[i] = 0

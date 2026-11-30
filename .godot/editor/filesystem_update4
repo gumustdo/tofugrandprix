@@ -9,3 +9,8 @@ res://Scripts/lap_timer.gd
 res://Scripts/race_manager.gd
 res://Scripts/marshal.gd
 res://Scripts/rc_camera.gd
+res://Scripts/marshal_manager.gd
+res://Scripts/pause_menu.gd
+res://Scripts/soft_barrier.gd
+res://Scripts/telemetry_hud.gd
+res://Scripts/player_manager.gd

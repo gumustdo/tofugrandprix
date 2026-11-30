@@ -48,6 +48,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
+	# Stay in the bottom-left corner of whichever view this HUD is in
+	# (it may be moved into a split-screen view).
+	position = Vector2(16, get_viewport_rect().size.y - PANEL_SIZE.y - 16)
 	if _wheels == null:
 		return
 	_trail.append(Vector2(_wheels.lateral_g, _wheels.longitudinal_g))
