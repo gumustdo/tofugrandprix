@@ -23,7 +23,7 @@ extends Node3D
 		side = value
 		_build()
 ## Distance from the track centre line to the middle of the tube.
-@export var distance_from_centre: float = 5.0:
+@export var distance_from_centre: float = 6.5:
 	set(value):
 		distance_from_centre = value
 		_build()

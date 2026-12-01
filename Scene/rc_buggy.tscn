@@ -5,6 +5,8 @@
 [ext_resource type="Script" uid="uid://dncryp48yrty7" path="res://Scripts/rc_wheel.gd" id="3_wheel"]
 [ext_resource type="Script" uid="uid://c5cc6d1usica5" path="res://Scripts/rc_motor_sound.gd" id="4_sound"]
 [ext_resource type="Script" uid="uid://dqoik8qnkrmc4" path="res://Scripts/rc_servo_sound.gd" id="5_servo"]
+[ext_resource type="Script" uid="uid://cwvfjiuosmavk" path="res://Scripts/rc_aero.gd" id="6_aero"]
+[ext_resource type="Script" uid="uid://cy6kqc017apru" path="res://Scripts/rc_chassis_model.gd" id="7_model"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_1kkwf"]
 bounce = 0.4
@@ -16,7 +18,7 @@ albedo_color = Color(1, 0.023529412, 0.101960786, 1)
 size = Vector3(1, 1, 0.7937012)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_7cxud"]
-size = Vector3(1, 1, 0.7984009)
+size = Vector3(1, 0.82336426, 0.8932686)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tire"]
 albedo_color = Color(0.08, 0.08, 0.09, 1)
@@ -137,26 +139,34 @@ buffer_length = 0.1
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 0, 0, 0)
 mass = 3.0
 physics_material_override = SubResource("PhysicsMaterial_1kkwf")
+center_of_mass_mode = 1
+center_of_mass = Vector3(0, -0.57, 0)
 linear_damp = 0.02
 angular_damp = 1.0
 script = ExtResource("1_x8dkp")
 body_color = Color(0.79607844, 0, 0.49411765, 1)
+acceleration = 15.0
+braking_strength = 24.0
+steering_angle_deg = 60.0
 steering_expo = 0.223
+high_speed_steering_angle_deg = 40.0
+high_speed_reference = 30.0
 
 [node name="Chassis" type="MeshInstance3D" parent="." unique_id=862020518]
 transform = Transform3D(0.7, 0, 0, 0, 0.3, 0, 0, 0, 2, 5.551115e-17, 0, -0.0017089844)
+visible = false
 material_override = SubResource("StandardMaterial3D_1kkwf")
 mesh = SubResource("BoxMesh_q20vf")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=2007153412]
-transform = Transform3D(0.7, 0, 0, 0, 0.3, 0, 0, 0, 2, -1.110223e-16, 0, -0.0071411133)
+transform = Transform3D(0.69080174, 0, 0, 0, 0.3, 0, 3.5527137e-15, 0, 2, 1.6653345e-16, -0.0177063, -0.012874603)
 shape = SubResource("BoxShape3D_7cxud")
 
 [node name="Wheels" type="Node3D" parent="." unique_id=527346263]
 script = ExtResource("2_kermk")
 spring_strength = 80.0
 rest_length = 0.36
-lateral_grip = 50.0
+rear_viscosity = 5.0
 
 [node name="FrontLeft" type="Node3D" parent="Wheels" unique_id=919953821]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.52, 0, -0.665)
@@ -167,7 +177,7 @@ is_steering = true
 target_position = Vector3(0, -0.6, 0)
 
 [node name="WheelPivot" type="Node3D" parent="Wheels/FrontLeft" unique_id=1100000001]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.035, 0)
+transform = Transform3D(0.99965733, 0.02617695, 0, -0.02617695, 0.99965733, 0, 0, 0, 1, 0, -0.035, 0)
 
 [node name="WheelSpin" type="Node3D" parent="Wheels/FrontLeft/WheelPivot" unique_id=1100000002]
 
@@ -205,7 +215,7 @@ is_steering = true
 target_position = Vector3(0, -0.6, 0)
 
 [node name="WheelPivot" type="Node3D" parent="Wheels/FrontRight" unique_id=1100000011]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.035, 0)
+transform = Transform3D(0.99965733, -0.02617695, 0, 0.02617695, 0.99965733, 0, 0, 0, 1, 0, -0.035, 0)
 
 [node name="WheelSpin" type="Node3D" parent="Wheels/FrontRight/WheelPivot" unique_id=1100000012]
 
@@ -242,7 +252,7 @@ script = ExtResource("3_wheel")
 target_position = Vector3(0, -0.6, 0)
 
 [node name="WheelPivot" type="Node3D" parent="Wheels/RearLeft" unique_id=1100000021]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.035, 0)
+transform = Transform3D(0.9998477, 0.017452406, 0, -0.017452406, 0.9998477, 0, 0, 0, 1, 0, -0.035, 0)
 
 [node name="WheelSpin" type="Node3D" parent="Wheels/RearLeft/WheelPivot" unique_id=1100000022]
 
@@ -279,7 +289,7 @@ script = ExtResource("3_wheel")
 target_position = Vector3(0, -0.6, 0)
 
 [node name="WheelPivot" type="Node3D" parent="Wheels/RearRight" unique_id=1100000031]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.035, 0)
+transform = Transform3D(0.9998477, -0.017452406, 0, 0.017452406, 0.9998477, 0, 0, 0, 1, 0, -0.035, 0)
 
 [node name="WheelSpin" type="Node3D" parent="Wheels/RearRight/WheelPivot" unique_id=1100000032]
 
@@ -308,6 +318,9 @@ lifetime = 1.2
 process_material = SubResource("ParticleProcessMaterial_dust")
 draw_pass_1 = SubResource("QuadMesh_dust")
 
+[node name="ChassisModel" type="Node3D" parent="." unique_id=1500000001]
+script = ExtResource("7_model")
+
 [node name="MotorSound" type="AudioStreamPlayer3D" parent="." unique_id=1300000001]
 stream = SubResource("AudioStreamGenerator_motor")
 unit_size = 25.0
@@ -319,3 +332,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.6)
 stream = SubResource("AudioStreamGenerator_servo")
 unit_size = 20.0
 script = ExtResource("5_servo")
+
+[node name="RearWing" type="Node3D" parent="." unique_id=1400000001]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.315, 0.7)
+script = ExtResource("6_aero")
+wing_height = 0.22

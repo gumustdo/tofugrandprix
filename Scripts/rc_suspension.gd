@@ -26,6 +26,9 @@ enum DiffType { OPEN, VISCOUS, LOCKED }
 ## Drag on each tire while rolling (N per m/s). Kept low so the car can
 ## reach 1/8-buggy speeds; loose surfaces add their own drag.
 @export var rolling_resistance: float = 0.03
+## Rear tyre grip relative to the front (buggies run wider rear tyres).
+## Above 1 keeps the rear planted so the car is stable at the limit.
+@export_range(0.8, 1.4) var rear_grip_factor: float = 1.1
 
 @export_group("Weight Transfer")
 ## Centre of mass height relative to the chassis centre (metres).
@@ -41,8 +44,9 @@ enum DiffType { OPEN, VISCOUS, LOCKED }
 		center_of_mass_rearward = value
 		_apply_center_of_mass()
 ## How much accelerating / braking shifts weight between the axles
-## (squat and dive). 1 = physically correct, 0 = none.
-@export_range(0.0, 1.5) var pitch_transfer: float = 1.0
+## (squat and dive). 1 = full transfer for this tall chassis; 0.45
+## matches the low centre of gravity of a real 1/8 buggy. 0 = none.
+@export_range(0.0, 1.5) var pitch_transfer: float = 0.45
 ## How much cornering shifts weight to the outside wheels (body roll).
 ## 1 = physically correct, 0 = none.
 @export_range(0.0, 1.5) var roll_transfer: float = 1.0
@@ -66,6 +70,9 @@ enum DiffType { OPEN, VISCOUS, LOCKED }
 @export_range(0.0, 0.99) var full_power_until: float = 0.7
 ## Small friction in the wheel bearings (N m per rad/s).
 @export var bearing_drag: float = 0.003
+## Share of braking on the front wheels. Over 0.5 keeps the rear from
+## locking and swinging round when braking into a corner.
+@export_range(0.0, 1.0) var brake_front_bias: float = 0.65
 
 @export_group("Differentials")
 ## Torque share sent to the rear axle by the centre diff (0.5 = even).
@@ -98,19 +105,19 @@ enum DiffType { OPEN, VISCOUS, LOCKED }
 ## Grip while a tyre is sliding, as a fraction of its gripping grip.
 ## Below 1 a tyre that breaks loose stays loose until you lift or
 ## countersteer, which is what makes slides holdable. 1 = no slides.
-@export_range(0.4, 1.0) var sliding_friction_ratio: float = 0.78
+@export_range(0.4, 1.0) var sliding_friction_ratio: float = 0.92
 ## Same for the steering (front) tyres. Kept higher so front tyres
 ## scrubbing at big steering angles still grip, instead of the car
 ## ploughing straight on (understeer).
-@export_range(0.4, 1.0) var front_sliding_friction_ratio: float = 0.9
+@export_range(0.4, 1.0) var front_sliding_friction_ratio: float = 0.88
 ## Under throttle while steering, the centre diff sends up to this share
 ## of torque to the rear (like an active centre diff), so throttle can
 ## swing the tail out. Set equal to rear_torque_bias to turn it off.
-@export_range(0.0, 1.0) var power_slide_rear_bias: float = 0.75
+@export_range(0.0, 1.0) var power_slide_rear_bias: float = 0.6
 ## Slide angle (degrees) beyond which the anti-spin catch starts.
-@export var max_slide_angle_deg: float = 50.0
+@export var max_slide_angle_deg: float = 30.0
 ## Strength of the anti-spin catch. 0 = off (spins are possible).
-@export var anti_spin_strength: float = 6.0
+@export var anti_spin_strength: float = 12.0
 
 @export_group("Debug")
 @export var show_debug: bool = false
@@ -394,7 +401,8 @@ func _apply_brakes(delta: float) -> void:
 	for wheel in wheels:
 		var torque: float = bearing_drag * absf(wheel.angular_velocity)
 		if brake_force > 0.0:
-			torque += brake_force / wheels.size() * wheel.wheel_radius
+			var share: float = brake_front_bias if wheel in front_axle else 1.0 - brake_front_bias
+			torque += brake_force * share * 0.5 * wheel.wheel_radius
 
 		# Brakes can stop a wheel but never spin it backwards.
 		var max_change: float = torque / wheel_inertia * delta
@@ -443,6 +451,8 @@ func _apply_tire_forces(
 	# Sliding tyres have less grip than gripping ones (static vs kinetic
 	# friction): once loose they stay loose until the demand drops.
 	var static_grip: float = wheel.load_force * friction_coefficient * grip
+	if not wheel.is_steering:
+		static_grip *= rear_grip_factor
 	var tire_force := Vector2(longitudinal, lateral)
 	var demand: float = tire_force.length()
 	if wheel.is_sliding:

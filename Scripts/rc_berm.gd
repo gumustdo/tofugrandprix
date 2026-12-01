@@ -32,12 +32,12 @@ extends CollisionShape3D
 		side = value
 		_rebuild()
 ## Distance from the centre line to the top (outer) edge of the berm.
-@export var outer_distance: float = 4.5:
+@export var outer_distance: float = 6.0:
 	set(value):
 		outer_distance = value
 		_rebuild()
 ## How far the berm reaches in from its outer edge toward the centre.
-@export var berm_width: float = 3.2:
+@export var berm_width: float = 4.2:
 	set(value):
 		berm_width = maxf(value, 0.2)
 		_rebuild()

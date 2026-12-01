@@ -1,4 +1,3 @@
 res://Scene/rc_buggy.tscn
-res://Scripts/rc_chassis_controller.gd
-res://Scripts/rc_surface.gd
-res://Scripts/rc_suspension.gd
+res://Scene/dirt_track.tscn
+res://Scripts/telemetry_hud.gd

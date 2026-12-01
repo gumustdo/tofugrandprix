@@ -173,6 +173,11 @@ func _draw_readouts(area: Rect2) -> void:
 	_text(Vector2(x, y), "Front %d%% / Rear %d%%" % [roundi(split.x * 100), roundi(100 - split.x * 100)], Color.WHITE, 11)
 	y += 14
 	_text(Vector2(x, y), "Left %d%% / Right %d%%" % [roundi(split.y * 100), roundi(100 - split.y * 100)], Color.WHITE, 11)
+	var aero := _car.get_node_or_null("RearWing")
+	if aero != null and aero.get("downforce") != null:
+		y += 14
+		_text(Vector2(x, y), "Downforce %.1f N (+%d%%)" % [float(aero.get("downforce")), roundi(float(aero.get("downforce_ratio")) * 100.0)],
+			Color(0.6, 0.85, 1.0), 11)
 
 
 func _bar(x: float, y: float, w: float, label: String, value: float, colour: Color) -> float:

@@ -22,7 +22,7 @@ signal car_marshalled
 ## or off the track, instead of it jumping back instantly.
 @export var marshals_path: NodePath = ^"../Marshals"
 ## Half the track width (centre line to barrier), metres.
-@export var track_half_width: float = 5.0
+@export var track_half_width: float = 6.5
 
 ## Show the on-screen buttons and messages (player 1 only in split screen).
 @export var show_ui: bool = true
